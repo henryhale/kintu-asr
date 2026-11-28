@@ -1,4 +1,4 @@
-"""Transcribe audio of any length with PyTorch or ONNX Runtime.
+"""Transcribe audio of any length with PyTorch, ONNX Runtime or GGUF weights.
 
 The model code comes from this package; only weights and config.json are read from the
 model source (a Hub repo id or a local folder).
@@ -6,6 +6,7 @@ model source (a Hub repo id or a local folder).
     from kintu_asr.inference import Transcriber
     asr = Transcriber()                                       # PyTorch, henryhale/Kintu-ASR-1.0
     asr = Transcriber(backend='onnx')                         # ONNX Runtime, int8 weights
+    asr = Transcriber(backend='gguf')                         # GGUF q8_0, dequantized into PyTorch
     print(asr.transcribe('clip.wav'))
 
 Long audio: the model reads at most 30 s at a time, so longer audio is cut into overlapping
@@ -29,6 +30,7 @@ from .text import BLANK_ID
 
 DEFAULT_MODEL = 'henryhale/Kintu-ASR-1.0'
 DEFAULT_ONNX_FILE = 'onnx/model_int8.onnx'
+DEFAULT_GGUF_FILE = 'gguf/model-q8_0.gguf'
 
 
 def torch_predict(model, device: str = 'cpu') -> Callable[[np.ndarray], np.ndarray]:
@@ -65,13 +67,15 @@ class Transcriber:
     backend='torch' reads model.safetensors (needs nothing beyond the core install);
     backend='onnx' reads onnx_file (onnx/model_fp32.onnx, onnx/model_int8.onnx or onnx/model_q4.onnx)
     and needs the [onnx] extra.
+    backend='gguf' reads gguf_file (gguf/model-f16.gguf, gguf/model-q8_0.gguf or gguf/model-q4_0.gguf),
+    dequantized to fp32 and run with PyTorch, and needs the [gguf] extra.
     chunk_sec: window length for long audio (at most 30 s); audio up to this long is read in one pass.
     stride_sec: context on each side of a window that is read but not kept (2 * stride_sec < chunk_sec).
     """
 
     def __init__(self, model: str = DEFAULT_MODEL, backend: str = 'torch', onnx_file: str = DEFAULT_ONNX_FILE,
                  device: str = 'cpu', revision: str | None = None, chunk_sec: float = MAX_AUDIO_SEC,
-                 stride_sec: float = 4.0):
+                 stride_sec: float = 4.0, gguf_file: str = DEFAULT_GGUF_FILE):
         if not 0 < chunk_sec <= MAX_AUDIO_SEC:
             raise ValueError(f'chunk_sec must be in (0, {MAX_AUDIO_SEC:g}]')
         if not 0 <= 2 * stride_sec < chunk_sec:
@@ -89,16 +93,23 @@ class Transcriber:
             self.vocab, self.base_model = net.vocab, net.base_model
             self.blank = BLANK_ID
             self._predict = torch_predict(net, device)
-        elif backend == 'onnx':
-            folder = _local_folder(model, [CONFIG_FILE, onnx_file], revision)
+        elif backend in ('onnx', 'gguf'):
+            weights = onnx_file if backend == 'onnx' else gguf_file
+            folder = _local_folder(model, [CONFIG_FILE, weights], revision)
             with open(os.path.join(folder, CONFIG_FILE), encoding='utf-8') as f:
                 config = json.load(f)
             self.vocab = config['vocab']
             self.base_model = config.get('base_model', BASE_MODEL)
             self.blank = config.get('blank_id', BLANK_ID)
-            self._predict = onnx_predict(os.path.join(folder, onnx_file))
+            if backend == 'onnx':
+                self._predict = onnx_predict(os.path.join(folder, weights))
+            else:
+                from .export.gguf import load_gguf_model
+
+                net = load_gguf_model(os.path.join(folder, weights), self.vocab, self.base_model)
+                self._predict = torch_predict(net, device)
         else:
-            raise ValueError("backend must be 'torch' or 'onnx'")
+            raise ValueError("backend must be 'torch', 'onnx' or 'gguf'")
 
     def logits(self, feats: np.ndarray) -> np.ndarray:
         """(batch, 80, 3000) float32 features -> (batch, 1500, vocab) logits."""

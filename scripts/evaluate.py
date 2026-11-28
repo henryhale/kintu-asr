@@ -4,7 +4,7 @@
     python scripts/evaluate.py --model runs/kintu-asr/model.pt --device cuda
     python scripts/evaluate.py --backend onnx --onnx-file onnx/model_q4.onnx
 
-Needs the [train] extra (and [onnx] for --backend onnx).
+Needs the [train] extra (and [onnx] or [gguf] for those backends).
 """
 
 import argparse
@@ -12,15 +12,16 @@ import json
 
 from kintu_asr.data import AUDIO_COL, DATASET_CONFIG, DATASET_ID, TEXT_COL
 from kintu_asr.evaluate import load_eval_clips, score_clips
-from kintu_asr.inference import DEFAULT_MODEL, DEFAULT_ONNX_FILE, Transcriber
+from kintu_asr.inference import DEFAULT_GGUF_FILE, DEFAULT_MODEL, DEFAULT_ONNX_FILE, Transcriber
 
 
 def main():
     parser = argparse.ArgumentParser(description='Evaluate Kintu ASR on an official dataset split.')
     parser.add_argument('--model', default=DEFAULT_MODEL, help='Hub repo id, local folder or .pt checkpoint')
-    parser.add_argument('--backend', choices=['torch', 'onnx'], default='torch')
+    parser.add_argument('--backend', choices=['torch', 'onnx', 'gguf'], default='torch')
     parser.add_argument('--onnx-file', default=DEFAULT_ONNX_FILE)
-    parser.add_argument('--device', default='cpu', help='torch backend only, e.g. cuda')
+    parser.add_argument('--gguf-file', default=DEFAULT_GGUF_FILE)
+    parser.add_argument('--device', default='cpu', help='torch and gguf backends, e.g. cuda')
     parser.add_argument('--revision', default=None)
     parser.add_argument('--dataset-id', default=DATASET_ID)
     parser.add_argument('--dataset-config', default=DATASET_CONFIG, help="'' for datasets without configs")
@@ -33,7 +34,8 @@ def main():
     parser.add_argument('--output', default=None, help='write the results to this JSON file')
     args = parser.parse_args()
 
-    asr = Transcriber(args.model, args.backend, args.onnx_file, args.device, args.revision)
+    asr = Transcriber(args.model, args.backend, args.onnx_file, args.device, args.revision,
+                      gguf_file=args.gguf_file)
     split, clips = load_eval_clips(None if args.split == 'auto' else args.split, args.max_clips,
                                    args.dataset_id, args.dataset_config, args.audio_col, args.text_col)
     if not clips:

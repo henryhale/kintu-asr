@@ -48,8 +48,8 @@ python scripts/transcribe.py --model weights clip.wav
 Without `--model`, weights are fetched from [henryhale/Kintu-ASR-1.0](https://huggingface.co/henryhale/Kintu-ASR-1.0).
 Audio of any length works; long files are read in overlapping 30 s windows.
 
-Options: `--model` (Hub repo, folder or `.pt`), `--backend torch|onnx`,
-`--onnx-file`, `--device cuda`, `--chunk-sec`, `--stride-sec`.
+Options: `--model` (Hub repo, folder or `.pt`), `--backend torch|onnx|gguf`,
+`--onnx-file`, `--gguf-file`, `--device cuda`, `--chunk-sec`, `--stride-sec`.
 Multiple files print `path<TAB>text` per line.
 
 From Python:
@@ -59,6 +59,7 @@ from kintu_asr.inference import Transcriber
 
 asr = Transcriber("weights")                    # PyTorch
 # asr = Transcriber("weights", backend="onnx")  # ONNX Runtime, int8
+# asr = Transcriber("weights", backend="gguf")  # GGUF q8_0
 print(asr.transcribe("clip.wav"))
 print(asr.transcribe_arrays([audio]))           # 16 kHz mono float arrays
 ```
@@ -108,9 +109,13 @@ frames are audio.
 
 `gguf/model-f16.gguf`, `gguf/model-q8_0.gguf` and `gguf/model-q4_0.gguf` hold the
 weights, alphabet (`tokenizer.ggml.tokens`), settings (`whisper-ctc.*`) and mel
-filters, with the same tensor names as `model.safetensors`. llama.cpp and
-whisper.cpp cannot run them; use custom ggml code or
-`kintu_asr.export.gguf.load_gguf_model`.
+filters, with the same tensor names as `model.safetensors`. They are
+dequantized into PyTorch on load (needs the `gguf` extra):
+
+```bash
+python scripts/transcribe.py --model weights --backend gguf clip.wav                 # q8_0
+python scripts/transcribe.py --model weights --backend gguf --gguf-file gguf/model-q4_0.gguf clip.wav
+```
 
 Export: `python scripts/export_gguf.py --model runs/kintu-asr/model.pt --out-dir export`
 
