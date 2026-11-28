@@ -175,8 +175,3 @@ changed weights under the same licence, and give this attribution:
 > Kintu-ASR-1.0 by Henry Hale, fine-tuned from Whisper-tiny by OpenAI
 > (Apache-2.0), on Luganda recordings from WaxalNLP (Makerere University;
 > CC BY-SA 4.0).
-
-## Credits
-
-- [Whisper](https://huggingface.co/openai/whisper-tiny) by OpenAI: the pretrained encoder (Apache-2.0).
-- [WaxalNLP](https://huggingface.co/datasets/google/WaxalNLP): Luganda speech recordings by Makerere University, funded by Google and the Gates Foundation (CC BY-SA 4.0).
