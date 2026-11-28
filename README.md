@@ -13,15 +13,15 @@
 [![Base model](https://img.shields.io/badge/base%20model-openai%2Fwhisper--tiny-yellow?logo=huggingface)](https://huggingface.co/openai/whisper-tiny)
 [![Dataset](https://img.shields.io/badge/dataset-WaxalNLP%20lug__asr-orange?logo=huggingface)](https://huggingface.co/datasets/google/WaxalNLP)
 
-Code to train, run and export a small Luganda speech recognition model: the
-encoder of [Whisper-tiny](https://huggingface.co/openai/whisper-tiny) with one
-linear CTC layer on top that predicts a letter for every 20 ms of audio.
+Train, run and export a small Luganda speech recognizer: the
+[Whisper-tiny](https://huggingface.co/openai/whisper-tiny) encoder with a
+linear CTC layer that predicts a letter every 20 ms.
 
 </div>
 
 ## Installation
 
-Python 3.10 or newer.
+Python 3.10+.
 
 ```bash
 git clone https://github.com/henryhale/kintu-asr.git
@@ -30,12 +30,12 @@ pip install -e .
 hf download henryhale/Kintu-ASR-1.0 --local-dir weights
 ```
 
-The base install runs the model with PyTorch. Extras add the rest:
+The base install runs PyTorch inference. Extras:
 
 | Extra | For |
 |---|---|
-| `pip install -e ".[train]"` | training and evaluation (`datasets`, `jiwer`) |
-| `pip install -e ".[onnx]"` | ONNX export and ONNX Runtime inference |
+| `pip install -e ".[train]"` | training and evaluation |
+| `pip install -e ".[onnx]"` | ONNX export and inference |
 | `pip install -e ".[gguf]"` | GGUF export |
 | `pip install -e ".[all]"` | everything |
 
@@ -45,48 +45,46 @@ The base install runs the model with PyTorch. Extras add the rest:
 python scripts/transcribe.py --model weights clip.wav
 ```
 
-Without `--model`, the weights are fetched from [henryhale/Kintu-ASR-1.0](https://huggingface.co/henryhale/Kintu-ASR-1.0)
-on first use. Audio of any length works: long files are read in overlapping
-30 s windows.
+Without `--model`, weights are fetched from [henryhale/Kintu-ASR-1.0](https://huggingface.co/henryhale/Kintu-ASR-1.0).
+Audio of any length works; long files are read in overlapping 30 s windows.
 
-Options: `--model` (Hub repo id, local folder or `.pt` checkpoint),
-`--backend torch|onnx`, `--onnx-file`, `--device cuda`, `--chunk-sec`, `--stride-sec`.
-Several files at once print one `path<TAB>text` line each.
+Options: `--model` (Hub repo, folder or `.pt`), `--backend torch|onnx`,
+`--onnx-file`, `--device cuda`, `--chunk-sec`, `--stride-sec`.
+Multiple files print `path<TAB>text` per line.
 
 From Python:
 
 ```python
 from kintu_asr.inference import Transcriber
 
-asr = Transcriber("weights")                 # PyTorch
-# asr = Transcriber("weights", backend="onnx")  # ONNX Runtime, int8 weights (needs the onnx extra)
+asr = Transcriber("weights")                    # PyTorch
+# asr = Transcriber("weights", backend="onnx")  # ONNX Runtime, int8
 print(asr.transcribe("clip.wav"))
-print(asr.transcribe_arrays([audio]))        # 16 kHz mono float arrays
+print(asr.transcribe_arrays([audio]))           # 16 kHz mono float arrays
 ```
 
 ## How Luganda is written
 
-Transcripts are normalized the same way for training and scoring
-([`text.py`](src/kintu_asr/text.py)), and the model writes in that form:
+Transcripts are normalized for training and scoring
+([`text.py`](src/kintu_asr/text.py)); the model outputs this form:
 
 | Step | Example |
 |---|---|
-| Unicode NFC, lowercase | *Omukyala* → *omukyala* |
-| All apostrophe variants (`‘ ’ ʼ ` ´`) → `'` | *n’omwana* → *n'omwana* |
-| `ng'` → `ŋ`, so both spellings are one symbol | *ng'ombe* → *ŋombe* |
+| NFC, lowercase | *Omukyala* → *omukyala* |
+| Apostrophe variants (`‘ ’ ʼ ` ´`) → `'` | *n’omwana* → *n'omwana* |
+| `ng'` → `ŋ` | *ng'ombe* → *ŋombe* |
 | Other punctuation → space | *kino, era.* → *kino era* |
 
-The alphabet is the CTC blank plus every character of the normalized training
-transcripts. It is part of the checkpoint, so changing the normalization means
-retraining.
+The alphabet (CTC blank + characters of the normalized training transcripts)
+is stored in the checkpoint; changing the normalization means retraining.
 
 ## ONNX
 
 `onnx/model_fp32.onnx`, `onnx/model_int8.onnx` and `onnx/model_q4.onnx` are in the
 [weights repository](https://huggingface.co/henryhale/Kintu-ASR-1.0).
-To export your own: `python scripts/export_onnx.py --model runs/kintu-asr/model.pt --out-dir export`
+Export: `python scripts/export_onnx.py --model runs/kintu-asr/model.pt --out-dir export`
 
-Run it from Python without the `Transcriber`:
+Without `Transcriber`:
 
 ```python
 import json
@@ -102,75 +100,72 @@ logits = session.run(["logits"], {"input_features": features([audio])})[0]
 print(ctc_greedy(logits, [valid_frames(len(audio))], vocab)[0])
 ```
 
-The graph takes `input_features` of shape `(batch, 80, 3000)` (Whisper log-mels
-padded to 30 s) and returns `logits` of shape `(batch, 1500, vocab)`. Read only
-the first `valid_frames(n_samples)` frames of each clip; the rest is padding.
+Input `input_features`: `(batch, 80, 3000)` log-mels padded to 30 s. Output
+`logits`: `(batch, 1500, vocab)`; only the first `valid_frames(n_samples)`
+frames are audio.
 
 ## GGUF
 
 `gguf/model-f16.gguf`, `gguf/model-q8_0.gguf` and `gguf/model-q4_0.gguf` hold the
-weights, the alphabet (`tokenizer.ggml.tokens`), the model and audio settings
-(`whisper-ctc.*` keys) and Whisper's mel filter bank. Tensor names are the same
-as in `model.safetensors`. llama.cpp and whisper.cpp cannot run them: they are
-for your own ggml code, or to load back into PyTorch with
+weights, alphabet (`tokenizer.ggml.tokens`), settings (`whisper-ctc.*`) and mel
+filters, with the same tensor names as `model.safetensors`. llama.cpp and
+whisper.cpp cannot run them; use custom ggml code or
 `kintu_asr.export.gguf.load_gguf_model`.
 
-To make them: `python scripts/export_gguf.py --model runs/kintu-asr/model.pt --out-dir export`
+Export: `python scripts/export_gguf.py --model runs/kintu-asr/model.pt --out-dir export`
 
 ## Training
 
-To train on Kaggle with two free T4 GPUs, see [notebooks/](notebooks/).
+On Kaggle (2× T4): see [notebooks/](notebooks/).
 
-Command-line steps:
+Command line:
 
 ```bash
 pip install -e ".[train]"
 
-# 1. Sample 20 h of the train split, fine-tune, keep the best checkpoint by validation WER,
-#    then score it on the held-out 5% test clips
-python scripts/train.py --out-dir runs/kintu-asr \
+# 0. Dataset (defaults shown); --dataset-config '' if it has no configs
+DATA="--dataset-id google/WaxalNLP --dataset-config lug_asr --audio-col audio --text-col transcription"
+
+# 1. Sample 20 h of train, fine-tune, keep the best checkpoint, score on held-out 5%
+python scripts/train.py $DATA --out-dir runs/kintu-asr \
   --train-hours 20 --max-steps 2500 --batch-size 64 \
   --encoder-lr 1e-4 --head-lr 1e-3 --warmup-steps 250 --eval-every 250
 
-# 2. Score it on the official test split (never used for training)
-python scripts/evaluate.py --model runs/kintu-asr/model.pt --split test --max-clips 100
+# 2. Evaluate on an official split; --split auto tries test, validation, dev
+python scripts/evaluate.py $DATA --model runs/kintu-asr/model.pt --split test --max-clips 100
 
-# 3. Exports: model.safetensors, ONNX (fp32, int8, q4), GGUF (f16, q8_0, q4_0)
+# 3. Export safetensors, ONNX (fp32, int8, q4), GGUF (f16, q8_0, q4_0)
 pip install -e ".[onnx,gguf]"
 python scripts/export_onnx.py --model runs/kintu-asr/model.pt --out-dir runs/kintu-asr/export
 python scripts/export_gguf.py --model runs/kintu-asr/model.pt --out-dir runs/kintu-asr/export
 
-# 4. Compare every export with PyTorch fp32 and score each on the test split
-python scripts/check_exports.py --dir runs/kintu-asr/export
+# 4. Compare exports with PyTorch fp32 and score each
+python scripts/check_exports.py $DATA --dir runs/kintu-asr/export --split test
 ```
 
-Only the sampled clips are downloaded. Training uses every visible GPU (the
-batch is split across them) and fp16 on CUDA. Early on the output is empty
-(only blanks): that is normal for the first few hundred steps, but validation
-CER should fall clearly below 75% by step 750.
+Only sampled clips are downloaded. Training uses all visible GPUs and fp16 on
+CUDA. Blank output early on is normal; validation CER should drop well below
+75% by step 750.
 
-`python scripts/train.py --help` lists every option. Out of GPU memory:
-`--batch-size 32`. If WER is too high, try in order: more data
-(`--train-hours 30` to `50`), more steps if validation WER is still falling,
-`--encoder-lr 5e-5` if the loss jumps around, `--no-freeze-conv`.
+All options: `python scripts/train.py --help`. Out of memory: `--batch-size 32`.
+High WER, try in order: `--train-hours 30`–`50`, more steps if validation WER
+is still falling, `--encoder-lr 5e-5` if loss is unstable, `--no-freeze-conv`.
 
 ## Licences
 
 | What | Licence |
 |---|---|
-| Code in this repository | [Apache-2.0](LICENSE) |
-| Released weights: `model.safetensors`, ONNX and GGUF files | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| Training recordings (not distributed here) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Code | [Apache-2.0](LICENSE) |
+| Weights: `model.safetensors`, ONNX, GGUF | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Training recordings (not distributed) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
-The model was trained on the Luganda ASR recordings of
-[WaxalNLP](https://huggingface.co/datasets/google/WaxalNLP) (`lug_asr`), which
-lists them under CC BY-SA 4.0. The weights are therefore released under
-CC BY-SA 4.0 too. They are fine-tuned from
-[openai/whisper-tiny](https://huggingface.co/openai/whisper-tiny) (Apache-2.0),
-whose notice is kept.
+The weights are trained on the [WaxalNLP](https://huggingface.co/datasets/google/WaxalNLP)
+Luganda ASR recordings (`lug_asr`, CC BY-SA 4.0), so they are CC BY-SA 4.0 too.
+They are fine-tuned from [openai/whisper-tiny](https://huggingface.co/openai/whisper-tiny)
+(Apache-2.0), whose notice is kept.
 
-To redistribute the weights, include the CC BY-SA 4.0 licence, keep any
-changed weights under the same licence, and give this attribution:
+To redistribute the weights, include the CC BY-SA 4.0 licence, keep changes
+under the same licence, and credit:
 
 > Kintu-ASR-1.0 by Henry Hale, fine-tuned from Whisper-tiny by OpenAI
 > (Apache-2.0), on Luganda recordings from WaxalNLP (Makerere University;
