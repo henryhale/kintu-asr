@@ -21,7 +21,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# datasets 4.x decodes audio with torchcodec, which breaks on Kaggle and Colab
 train = ["datasets>=2.19,<4.0", "jiwer"]
 onnx = ["onnx", "onnxruntime", "onnx_ir"]
 gguf = ["gguf"]
