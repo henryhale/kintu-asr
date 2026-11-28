@@ -62,6 +62,7 @@ def load_eval_clips(split: str | None = 'test', max_clips: int = 20, dataset_id:
     import soundfile as sf
     from datasets import Audio, get_dataset_split_names, load_dataset
 
+    config = config or None
     splits = get_dataset_split_names(dataset_id, config)
     for name in [split] if split else ['test', 'validation', 'dev']:
         if name not in splits or name == 'train':

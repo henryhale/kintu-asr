@@ -24,12 +24,13 @@ def sample_hours(hours: float, dataset_id: str = DATASET_ID, config: str = DATAS
     """Stream the split in shuffled order and keep clips until `hours` of audio is collected.
 
     Only the kept clips are downloaded. Clips without a transcript, unreadable, or longer
-    than max_sec are skipped. Returns a datasets.Dataset with undecoded audio bytes.
+    than max_sec are skipped. config: '' or None for datasets without configs.
+    Returns a datasets.Dataset with undecoded audio bytes.
     """
     import soundfile as sf
     from datasets import Audio, Dataset, Features, Value, load_dataset
 
-    stream = load_dataset(dataset_id, config, split=split, streaming=True)
+    stream = load_dataset(dataset_id, config or None, split=split, streaming=True)
     stream = stream.cast_column(audio_col, Audio(decode=False)).shuffle(seed=seed, buffer_size=buffer_size)
 
     rows, seconds, seen = [], 0.0, 0
