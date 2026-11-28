@@ -15,7 +15,7 @@ import time
 
 import numpy as np
 
-from kintu_asr.data import DATASET_CONFIG, DATASET_ID
+from kintu_asr.data import AUDIO_COL, DATASET_CONFIG, DATASET_ID, TEXT_COL
 from kintu_asr.evaluate import load_eval_clips, score_clips
 from kintu_asr.audio import features
 from kintu_asr.inference import onnx_predict, torch_predict
@@ -27,7 +27,9 @@ def main():
     parser.add_argument('--dir', required=True, help='export folder (config.json, model.safetensors, onnx/, gguf/)')
     parser.add_argument('--device', default='cpu', help='for the PyTorch and GGUF models')
     parser.add_argument('--dataset-id', default=DATASET_ID)
-    parser.add_argument('--dataset-config', default=DATASET_CONFIG)
+    parser.add_argument('--dataset-config', default=DATASET_CONFIG, help="'' for datasets without configs")
+    parser.add_argument('--audio-col', default=AUDIO_COL)
+    parser.add_argument('--text-col', default=TEXT_COL)
     parser.add_argument('--split', default='test', help="'auto' tries test, validation, dev; 'none' skips scoring")
     parser.add_argument('--max-clips', type=int, default=20)
     parser.add_argument('--batch-size', type=int, default=16)
@@ -50,7 +52,8 @@ def main():
             formats[f'GGUF {key[5:]}'] = torch_predict(load_gguf_model(path, vocab, base_model), args.device)
 
     split, clips = (None, []) if args.split == 'none' else load_eval_clips(
-        None if args.split == 'auto' else args.split, args.max_clips, args.dataset_id, args.dataset_config)
+        None if args.split == 'auto' else args.split, args.max_clips, args.dataset_id, args.dataset_config,
+        args.audio_col, args.text_col)
 
     # compare every format's logits with pytorch fp32 on the same audio
     if clips:
