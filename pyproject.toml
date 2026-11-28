@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kintu-asr"
+version = "0.1.0"
+description = "Tiny Luganda speech recognition: Whisper-tiny encoder + CTC head"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Henry Hale" }]
+keywords = ["asr", "speech-recognition", "luganda", "ctc", "whisper"]
+dependencies = [
+    "numpy",
+    "torch",
+    "transformers",
+    "librosa",
+    "soundfile",
+    "safetensors",
+    "huggingface_hub",
+]
+
+[project.optional-dependencies]
+# datasets 4.x decodes audio with torchcodec, which breaks on Kaggle and Colab
+train = ["datasets>=2.19,<4.0", "jiwer"]
+onnx = ["onnx", "onnxruntime", "onnx_ir"]
+gguf = ["gguf"]
+all = ["kintu-asr[train,onnx,gguf]"]
+
+[project.urls]
+Model = "https://huggingface.co/henryhale/Kintu-ASR-1.0"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kintu_asr"]
