@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kintu ASR</title>
+<meta name="description" content="Kintu ASR is an 8.2M-parameter Luganda speech recognition model. This page runs it in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23171512'/%3E%3Crect x='12' y='6' width='8' height='13' rx='4' fill='%23f4efe6'/%3E%3Cpath d='M9 15a7 7 0 0 0 14 0M16 22v4' stroke='%23f4efe6' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f6f2ea; --ink: #1b1915; --muted: #6d665b; --line: #d9d2c4; --panel: #fffdf8;
+    --accent: #b4421f; --accent-ink: #fff; --rec: #c62828;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #151412; --ink: #ece6da; --muted: #9a9284; --line: #35312a; --panel: #1d1b18; --accent: #e0703f; --accent-ink: #151412; --rec: #ef5350; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 var(--ui); }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 20px 72px; }
+  header h1 { font: 600 44px/1.05 var(--sans); letter-spacing: -0.01em; margin: 0 0 14px; }
+  header p { margin: 0; color: var(--muted); max-width: 56ch; }
+  header p strong { color: var(--ink); font-weight: 600; }
+  .panel { margin-top: 36px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .panel.dragging { border-color: var(--accent); border-style: dashed; }
+  .sources { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .sources button, .sources label { font: 15px var(--ui); color: var(--ink); background: transparent; border: 1px solid var(--line);
+                                    border-radius: 10px; padding: 9px 16px; cursor: pointer; }
+  .sources button:hover, .sources label:hover { border-color: var(--muted); }
+  .sources input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .sources label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #record.on { color: var(--rec); border-color: var(--rec); }
+  #record::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--rec); margin-right: 8px; vertical-align: 1px; }
+  .hint { font-size: 14px; color: var(--muted); }
+  #clip-info { margin: 14px 0 0; font-size: 14px; color: var(--muted); min-height: 22px; }
+  audio { width: 100%; margin-top: 8px; }
+  audio[hidden] { display: none; }
+  .controls { display: flex; align-items: center; border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+  #transcribe { margin-left: auto; min-width: 7em; font: 600 16px var(--ui); color: var(--accent-ink); background: var(--accent); border: 0;
+                border-radius: 10px; padding: 11px 22px; cursor: pointer; }
+  #transcribe:disabled { opacity: 0.45; cursor: default; }
+  .loader { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+  .loader select { font: 14px var(--ui); color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+                   border-radius: 9px; padding: 9px 10px; }
+  #load { font: 600 16px var(--ui); color: var(--accent-ink); background: var(--accent); border: 0;
+          border-radius: 10px; padding: 11px 22px; cursor: pointer; }
+  #load[hidden] { display: none; }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .status { margin-top: 16px; font-size: 14px; color: var(--muted); min-height: 22px; }
+  .bar { height: 3px; background: var(--line); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
+  .bar[hidden] { display: none; }
+  .result[hidden] { display: none; }
+  .result { margin-top: 22px; }
+  .transcript { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 14px; }
+  .transcript p { margin: 0; font: 20px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; min-height: 1.5em; }
+  #copy { margin-top: 12px; font: 13px var(--ui); color: var(--muted); background: transparent; border: 1px solid var(--line);
+          border-radius: 999px; padding: 5px 11px; cursor: pointer; }
+  #copy:hover { color: var(--ink); border-color: var(--muted); }
+  dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0 0; }
+  dl div { border-top: 1px solid var(--line); padding-top: 8px; }
+  dt { font-size: 12px; color: var(--muted); }
+  dd { margin: 2px 0 0; font: 15px var(--mono); }
+  footer { margin-top: 44px; border-top: 1px solid var(--line); padding-top: 16px; font-size: 14px; color: var(--muted); }
+  footer a { color: var(--ink); text-underline-offset: 3px; margin-right: 16px; }
+  footer p { margin: 14px 0 0; max-width: 62ch; }
+  @media (max-width: 560px) {
+    header h1 { font-size: 34px; } main { padding-top: 36px; }
+    dl { grid-template-columns: repeat(2, 1fr); }
+    #transcribe { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Kintu ASR</h1>
+    <p>An <strong>8.2M-parameter</strong> Luganda speech recognizer: the Whisper-tiny encoder with a CTC head.
+       This page runs it in your browser: nothing you record or upload leaves your device.</p>
+  </header>
+
+  <section class="panel" id="panel">
+    <div class="sources">
+      <button id="record">Record</button>
+      <label>Choose a file<input id="file" type="file" accept="audio/*"></label>
+      <span class="hint">or drop an audio file here</span>
+    </div>
+    <p id="clip-info">No audio yet.</p>
+    <audio id="clip" controls hidden></audio>
+    <div class="controls">
+      <button id="transcribe" disabled>Transcribe</button>
+    </div>
+  </section>
+
+  <div class="status" id="status" role="status">The model is not loaded yet.</div>
+  <div class="loader">
+    <select id="model" aria-label="Model file">
+      <option value="int8" selected>ONNX int8, ONNX Runtime (fastest)</option>
+      <option value="q4">ONNX q4, ONNX Runtime (smallest)</option>
+      <option value="fp32">ONNX fp32, ONNX Runtime</option>
+      <option value="q8_0">GGUF q8_0, plain JavaScript (slow)</option>
+      <option value="q4_0">GGUF q4_0, plain JavaScript (slow)</option>
+      <option value="f16">GGUF f16, plain JavaScript (slow)</option>
+    </select>
+    <button id="load">Load model</button>
+  </div>
+  <div class="bar" id="bar" hidden><i></i></div>
+
+  <section class="result" id="result" hidden>
+    <div class="transcript">
+      <p id="text" lang="lg"></p>
+      <button id="copy">Copy</button>
+    </div>
+    <dl>
+      <div><dt>Audio</dt><dd id="m-audio">–</dd></div>
+      <div><dt>Time to transcribe</dt><dd id="m-time">–</dd></div>
+      <div><dt>Speed</dt><dd id="m-speed">–</dd></div>
+      <div><dt>30 s windows</dt><dd id="m-windows">–</dd></div>
+    </dl>
+  </section>
+
+  <footer>
+    <a href="https://github.com/henryhale/kintu-asr">Code</a>
+    <a href="https://huggingface.co/henryhale/Kintu-ASR-1.0">Weights</a>
+    <a href="https://huggingface.co/datasets/google/WaxalNLP">Dataset</a>
+    <a href="https://huggingface.co/openai/whisper-tiny">Whisper-tiny</a>
+    <p>Nothing is downloaded until you press Load. The output is lowercase Luganda without punctuation, and
+       <em>ng'</em> is written <em>ŋ</em>. Long audio is read in overlapping 30 s windows.</p>
+  </footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const worker = new Worker("worker.js");
+const RATE = 16000;
+let ready = false, busy = false, request = 0;
+let loading = null, loaded = null;        // the model being loaded, and the one in the worker
+let audio = null, clipUrl = null;         // the clip as 16 kHz mono samples
+let recorder = null, recordStart = 0, recordTimer = null;
+
+function setStatus(text, progress) {
+  $("status").textContent = text;
+  $("bar").hidden = progress == null;
+  if (progress != null) $("bar").firstElementChild.style.width = Math.round(progress * 100) + "%";
+}
+
+function update() {
+  $("transcribe").disabled = !ready || busy || !audio || Boolean(recorder);
+  $("model").disabled = Boolean(loading) || busy;
+  $("record").disabled = busy;
+  $("file").disabled = busy || Boolean(recorder);
+}
+
+const seconds = (s) => (s < 60 ? s.toFixed(1) + " s" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")} min`);
+
+// any audio the browser can decode -> 16 kHz mono samples
+async function decode(blob) {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  const context = new Context();
+  const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+  context.close();
+  const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * RATE)), RATE);
+  const source = offline.createBufferSource();
+  source.buffer = decoded;
+  source.connect(offline.destination);
+  source.start();
+  return (await offline.startRendering()).getChannelData(0);
+}
+
+async function useClip(blob, label) {
+  audio = null; update();
+  $("clip-info").textContent = "Reading the audio…";
+  if (clipUrl) URL.revokeObjectURL(clipUrl);
+  clipUrl = URL.createObjectURL(blob);
+  $("clip").src = clipUrl;
+  $("clip").hidden = false;
+  try {
+    audio = await decode(blob);
+    $("clip-info").textContent = `${label}, ${seconds(audio.length / RATE)}`;
+  } catch (error) {
+    $("clip-info").textContent = "This browser cannot read that file as audio.";
+  }
+  update();
+}
+
+$("file").onchange = () => { if ($("file").files[0]) useClip($("file").files[0], $("file").files[0].name); };
+
+$("panel").ondragover = (event) => { event.preventDefault(); $("panel").classList.add("dragging"); };
+$("panel").ondragleave = () => $("panel").classList.remove("dragging");
+$("panel").ondrop = (event) => {
+  event.preventDefault();
+  $("panel").classList.remove("dragging");
+  const file = event.dataTransfer.files[0];
+  if (file && !busy && !recorder) useClip(file, file.name);
+};
+
+$("record").onclick = async () => {
+  if (recorder) { recorder.stop(); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (error) { $("clip-info").textContent = "The microphone is not available: " + error.message; return; }
+  const chunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = (event) => chunks.push(event.data);
+  recorder.onstop = () => {
+    stream.getTracks().forEach((track) => track.stop());
+    clearInterval(recordTimer);
+    const blob = new Blob(chunks, { type: recorder.mimeType });
+    recorder = null;
+    $("record").classList.remove("on");
+    $("record").textContent = "Record";
+    useClip(blob, "Recording");
+  };
+  recorder.start();
+  recordStart = performance.now();
+  $("record").classList.add("on");
+  const tick = () => { $("record").textContent = `Stop (${seconds((performance.now() - recordStart) / 1000)})`; };
+  tick();
+  recordTimer = setInterval(tick, 250);
+  $("clip-info").textContent = "Recording…";
+  update();
+};
+
+worker.onmessage = ({ data }) => {
+  if (data.type === "status") setStatus(data.text, data.progress);
+  else if (data.type === "ready") {
+    ready = true; loaded = loading; loading = null;
+    setStatus("Ready."); update();
+  } else if (data.type === "partial" && data.id === request) {
+    $("text").textContent = data.text;
+    $("result").hidden = false;
+    setStatus(`Transcribing window ${Math.min(data.index + 2, data.total)} of ${data.total}`, (data.index + 1) / data.total);
+  } else if (data.type === "done" && data.id === request) {
+    busy = false; update();
+    $("text").textContent = data.text || "(nothing recognized)";
+    $("m-audio").textContent = seconds(data.seconds);
+    $("m-time").textContent = (data.totalTime / 1000).toFixed(1) + " s";
+    $("m-speed").textContent = (data.seconds / (data.totalTime / 1000)).toFixed(1) + "× real time";
+    $("m-windows").textContent = data.windows;
+    $("result").hidden = false;
+    setStatus("Done.");
+  } else if (data.type === "error") {
+    busy = false;
+    if (loading) { loading = null; $("load").hidden = false; }   // loading failed: let the reader try again
+    update();
+    setStatus("Something went wrong: " + data.message);
+  }
+};
+worker.onerror = (event) => setStatus("Could not start: " + event.message);
+
+// what each choice downloads; onnx also needs onnx runtime, gguf runs in kintu.js, which is part of this page
+const SIZES = { int8: "~11.7 MB + runtime ~11 MB", q4: "~9 MB + runtime ~11 MB", fp32: "~33 MB + runtime ~11 MB",
+                q8_0: "~9.4 MB", q4_0: "~5.5 MB", f16: "~16.6 MB" };
+const chosen = () => $("model").value;
+const loadLabel = () => { $("load").textContent = `Load model (${SIZES[chosen()]})`; };
+loadLabel();
+
+// another choice needs its own download: transcribe waits until it is loaded
+$("model").onchange = () => {
+  loadLabel();
+  if (chosen() === loaded) { $("load").hidden = true; ready = true; setStatus("Ready."); }
+  else { $("load").hidden = false; ready = false; setStatus("The model is not loaded yet."); }
+  update();
+};
+
+$("load").onclick = () => {
+  loading = chosen();
+  $("load").hidden = true;
+  update();
+  setStatus("Loading the model…", 0);
+  worker.postMessage({ type: "load", model: loading });
+};
+
+$("transcribe").onclick = () => {
+  busy = true;
+  request += 1;
+  $("text").textContent = "";
+  update();
+  setStatus("Transcribing…", 0);
+  const copy = audio.slice();   // the clip stays here for another run
+  worker.postMessage({ type: "transcribe", id: request, audio: copy }, [copy.buffer]);
+};
+
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("text").textContent); $("copy").textContent = "Copied"; }
+  catch (error) { $("copy").textContent = "Copy failed"; }
+  setTimeout(() => { $("copy").textContent = "Copy"; }, 1500);
+};
+</script>
+</body>
+</html>
