@@ -17,6 +17,8 @@ Train, run and export a small Luganda speech recognizer: the
 [Whisper-tiny](https://huggingface.co/openai/whisper-tiny) encoder with a
 linear CTC layer that predicts a letter every 20 ms.
 
+![](./web/screenshot.png)
+
 </div>
 
 ## Installation
