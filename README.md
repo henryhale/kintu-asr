@@ -123,10 +123,10 @@ Export: `python scripts/export_gguf.py --model runs/kintu-asr/model.pt --out-dir
 
 [henryhale.github.io/kintu-asr](https://henryhale.github.io/kintu-asr/) runs the model in the browser:
 record or upload audio, then transcribe with ONNX (ONNX Runtime Web, fast) or GGUF (plain
-JavaScript in [`kintu.js`](web/public/kintu.js), slow). Audio never leaves the device.
+JavaScript in [`kintu.js`](web/kintu.js), slow). Audio never leaves the device.
 
 ```bash
-cd web/public && python3 -m http.server 8000
+cd web && python3 -m http.server 8000
 ```
 
 ## Training

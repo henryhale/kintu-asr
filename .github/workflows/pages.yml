@@ -4,7 +4,7 @@ on:
   push:
     branches: [master]
     paths:
-      - "web/public/**"
+      - "web/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: web/public
+          path: web
 
   deploy:
     needs: build
