@@ -119,6 +119,16 @@ python scripts/transcribe.py --model weights --backend gguf --gguf-file gguf/mod
 
 Export: `python scripts/export_gguf.py --model runs/kintu-asr/model.pt --out-dir export`
 
+## Web demo
+
+[henryhale.github.io/kintu-asr](https://henryhale.github.io/kintu-asr/) runs the model in the browser:
+record or upload audio, then transcribe with ONNX (ONNX Runtime Web, fast) or GGUF (plain
+JavaScript in [`kintu.js`](web/public/kintu.js), slow). Audio never leaves the device.
+
+```bash
+cd web/public && python3 -m http.server 8000
+```
+
 ## Training
 
 On Kaggle (2× T4): see [notebooks/](notebooks/).
